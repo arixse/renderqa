@@ -1,2 +1,119 @@
 # renderqa
-Engine-agnostic render acceptance and regression checker for AI-generated videos: ffprobe probes, frame findings, regression ledger
+
+Engine-agnostic render acceptance & regression checker for AI-generated videos.
+AI 生成视频的「验收 / 自证层」：引擎无关（Remotion / HyperFrames / raea / Concat / 纯 ffmpeg 均可），只看产物，不看内核。
+
+## Why
+
+Coding agent 渲染成功的标志是「退出码 0」，但画面正确性是另一回事：黑帧、冻结、音画偏移、爆音、
+元素出界都不会报错。各家引擎自带的 check 互不相通、且只验渲染前的静态配置。renderqa 站在所有引擎
+的上游，对**渲染产物本身**做验收，并把每次验收结果存成可追溯的 finding 账本，回答两个问题：
+
+1. 这一版过没过？（`check`）
+2. 改了一版之后，修好了什么、有没有弄坏别处？（`diff`）
+
+## Features (v0.1)
+
+- **零依赖**：纯 Python 标准库，只需要机器上有 `ffmpeg` / `ffprobe`
+- **纯信号检测，零模型成本**：
+  - 黑帧检测（`blackdetect`）
+  - 冻结帧检测（`freezedetect`）
+  - 音频缺失 / 音画时长漂移（video 流与 audio 流时长差，双时钟对比的 MVP 形态）
+  - 响度上限（`volumedetect`，对照 spec 阈值）
+  - 总时长与预期偏差
+- **镜头映射**：spec 里按时间划分 shots，每条 finding 自动归到所属镜头
+- **结构化 finding 账本**：稳定 ID（type + shot + 时间码桶），可 diff、可入 CI
+- **抽帧落盘**：`--frames-dir` 导出均匀抽帧（给后续 VLM 抽查 / 人审用的钩子）
+- **回归对比**：`renderqa diff` 输出新增 / 已修复 / 未变化三类 findings
+
+## Install
+
+```bash
+git clone https://github.com/arixse/renderqa.git
+cd renderqa
+pip install -e .
+```
+
+要求：Python ≥ 3.10，PATH 里有 `ffmpeg` 与 `ffprobe`（Windows 推荐 gyan.dev full build）。
+
+## Usage
+
+### 1. 写一份 spec（声明「正确」长什么样）
+
+`examples/spec.example.json`:
+
+```json
+{
+  "version": 1,
+  "fps": 30,
+  "expected_duration_s": 10.0,
+  "audio": { "required": true },
+  "loudness": { "max_mean_volume_db": -16 },
+  "black": { "enabled": true, "min_duration_s": 0.1 },
+  "freeze": { "enabled": true, "min_duration_s": 1.0 },
+  "shots": [
+    { "id": "shot-01", "start_s": 0.0, "end_s": 3.0, "note": "开场标题" },
+    { "id": "shot-02", "start_s": 3.0, "end_s": 10.0, "note": "主体内容" }
+  ]
+}
+```
+
+字段含义见 `docs/SPEC_SCHEMA.md`。
+
+### 2. 验收
+
+```bash
+renderqa check output.mp4 --spec spec.json
+renderqa check output.mp4 --spec spec.json --out findings.json --frames-dir frames/
+```
+
+输出人类可读摘要 + 结构化 findings；存在 error 级 finding 时退出码为 1，可直接进 CI：
+
+```bash
+renderqa check out.mp4 --spec spec.json --out findings.json || exit 1
+```
+
+### 3. 回归对比
+
+```bash
+renderqa diff findings.v1.json findings.v2.json
+```
+
+新增的 error 级 finding 会让退出码为 1。
+
+## Findings JSON
+
+```json
+{
+  "video": "out.mp4",
+  "spec": "spec.json",
+  "findings": [
+    {
+      "id": "a1b2c3d4",
+      "type": "black_frames",
+      "severity": "error",
+      "shot": "shot-01",
+      "start_s": 0.0,
+      "end_s": 0.8,
+      "message": "black segment 0.80s (threshold 0.10s)",
+      "evidence": { "black_duration": 0.8 }
+    }
+  ],
+  "summary": { "error": 1, "warning": 2, "info": 0 }
+}
+```
+
+ID = sha1(type | shot | 时间码按 0.1s 取整) 前 8 位：同一问题跨版本位置微移时保持稳定，
+`diff` 不会因抖动误报。
+
+## Roadmap
+
+- [ ] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
+- [ ] 安全区越界 / 字幕阅读时长等设计意图检查
+- [ ] finding 账本按项目持久化（`.renderqa/` 目录）
+- [ ] HyperFrames / Remotion 官方示例工程端到端 demo
+- [ ] finding schema RFC（目标：跨引擎通用验收口径）
+
+## License
+
+MIT

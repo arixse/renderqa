@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "fps": 30,
+  "expected_duration_s": 10.0,
+  "duration_tolerance_s": 0.2,
+  "audio": { "required": true },
+  "loudness": { "max_mean_volume_db": -16 },
+  "black": { "enabled": true, "min_duration_s": 0.1 },
+  "freeze": { "enabled": true, "min_duration_s": 1.0 },
+  "shots": [
+    { "id": "shot-01", "start_s": 0.0, "end_s": 3.0, "note": "opening title" },
+    { "id": "shot-02", "start_s": 3.0, "end_s": 10.0, "note": "main content" }
+  ]
+}
