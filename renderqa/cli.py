@@ -10,9 +10,10 @@ from pathlib import Path
 from . import __version__
 from .checks import run_all_checks
 from .diff import diff_findings, load_findings
-from .findings import SEVERITIES, _SEV_RANK, summarize
+from .findings import SEVERITIES, Finding, _SEV_RANK, summarize
 from .sampling import extract_frames
 from .spec import SpecError, load_spec
+from .vlm import resolve_config, run_vlm_checks
 
 
 def cmd_check(args: argparse.Namespace) -> int:
@@ -28,9 +29,28 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     findings, facts = run_all_checks(video, spec)
 
+    frames = None
     if args.frames_dir:
         frames = extract_frames(video, args.frames_dir, interval_s=args.frame_interval)
         print(f"extracted {len(frames)} frames -> {args.frames_dir}")
+
+    vlm_note = None
+    if args.vlm:
+        try:
+            cfg = resolve_config(args)
+        except Exception as e:  # misconfigured BYOK -> degrade, never block
+            cfg = None
+            vlm_note = f"VLM spot check skipped: {e}"
+            findings.append(Finding(
+                type="vlm_unavailable", severity="warning", message=vlm_note))
+        if cfg is not None:
+            vlm_findings, vlm_note = run_vlm_checks(
+                video, spec, interval_s=args.frame_interval,
+                frames_dir=args.frames_dir, frames=frames, cfg=cfg,
+            )
+            findings += vlm_findings
+            if vlm_note:
+                print(f"warning: {vlm_note}", file=sys.stderr)
 
     report = {
         "video": video,
@@ -130,6 +150,16 @@ def build_parser() -> argparse.ArgumentParser:
                          help="seconds between sampled frames (default: 1.0)")
     p_check.add_argument("--fail-on", choices=SEVERITIES, default="error",
                          help="minimum severity that fails the run (default: error)")
+    p_check.add_argument("--vlm", action="store_true",
+                         help="run optional VLM spot checks over sampled frames "
+                              "(BYOK: requires RENDERQA_VLM_API_KEY; off by default, "
+                              "failures degrade to a warning finding)")
+    p_check.add_argument("--vlm-base-url", default=None,
+                         help="OpenAI-compatible base URL (default: "
+                              "$RENDERQA_VLM_BASE_URL or https://api.openai.com/v1)")
+    p_check.add_argument("--vlm-model", default=None,
+                         help="vision model name (default: $RENDERQA_VLM_MODEL "
+                              "or gpt-4o-mini)")
     p_check.set_defaults(func=cmd_check)
 
     p_diff = sub.add_parser("diff", help="compare two findings ledgers")
