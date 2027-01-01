@@ -28,6 +28,8 @@ Coding agent 渲染成功的标志是「退出码 0」，但画面正确性是�
 - **镜头映射**：spec 里按时间划分 shots，每条 finding 自动归到所属镜头
 - **结构化 finding 账本**：稳定 ID（type + shot + 时间码桶），可 diff、可入 CI
 - **抽帧落盘**：`--frames-dir` 导出均匀抽帧（给后续 VLM 抽查 / 人审用的钩子）
+- **VLM 抽查（可选，BYOK）**：`--vlm` 把抽出的帧交给 OpenAI 兼容视觉模型，产出设计意图层 finding
+  （元素遮挡 / 文字裁切 / 低对比 / 构图越界）；默认关闭、零成本路径不受影响，VLM 不可用时降级为 warning 不阻塞
 - **回归对比**：`renderqa diff` 输出新增 / 已修复 / 未变化三类 findings
 
 ## Install
@@ -85,6 +87,29 @@ renderqa diff findings.v1.json findings.v2.json
 
 新增的 error 级 finding 会让退出码为 1。
 
+### 4. VLM 抽查（可选）
+
+把抽出的帧交给视觉模型做设计意图层检查（元素遮挡、文字裁切、低对比、构图越界）。
+自带 API Key（BYOK），Key 只走环境变量，不出现在命令行：
+
+```bash
+export RENDERQA_VLM_API_KEY="sk-..."            # 必填
+export RENDERQA_VLM_BASE_URL="https://api.openai.com/v1"   # 可选，兼容 OpenAI 接口即可
+export RENDERQA_VLM_MODEL="gpt-4o-mini"          # 可选
+
+renderqa check output.mp4 --spec spec.json --vlm
+# 也可用 --vlm-base-url / --vlm-model 覆盖环境变量
+```
+
+行为约定：
+
+- `--vlm` 不传时完全不联网，零成本路径不受影响
+- VLM finding 与纯信号 finding 同 schema、同账本、可一起 `diff`；类型带 `vlm_` 前缀
+  （`vlm_element_occlusion` / `vlm_text_cropped` / `vlm_low_contrast` / `vlm_composition_violation`）
+- 每次最多抽查约 12 帧（均匀采样），控制成本
+- 失败降级：Key 缺失 / 接口不通 / 返回异常 → 记一条 `vlm_unavailable` warning，
+  不阻塞 check，退出码逻辑与纯信号路径一致
+
 ## Findings JSON
 
 ```json
@@ -112,7 +137,7 @@ ID = sha1(type | shot | 时间码按 0.1s 取整) 前 8 位：同一问题跨版
 
 ## Roadmap
 
-- [ ] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
+- [x] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
 - [x] 安全区越界 / 字幕阅读时长等设计意图检查
 - [ ] finding 账本按项目持久化（`.renderqa/` 目录）
 - [ ] HyperFrames / Remotion 官方示例工程端到端 demo

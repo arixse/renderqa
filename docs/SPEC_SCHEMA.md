@@ -135,6 +135,8 @@ findings with `shot: null`. Overlapping shots are allowed; the first match wins.
 | `low_contrast` | warning | Per-frame luma range below `contrast.min_luma_range` for ≥ `contrast.min_duration_s`. |
 | `contrast_unknown` | warning | Contrast check enabled but no signalstats output was produced. |
 | `duration_unknown` / `loudness_unknown` | warning | A check could not run on this file. |
+| `vlm_unavailable` | warning | `--vlm` was requested but the VLM pass degraded (no key, endpoint error, unparseable answer). Never blocks the run. |
+| `vlm_element_occlusion` / `vlm_text_cropped` / `vlm_low_contrast` / `vlm_composition_violation` / `vlm_other` | info / warning / error | Optional `--vlm` spot checks: design-intent defects reported by the vision model over sampled frames. Same schema and ledger as pure-signal findings; `evidence` carries `frame`, `confidence`, `model`. |
 
 ## Finding ID stability
 
