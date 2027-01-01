@@ -21,6 +21,10 @@ Coding agent 渲染成功的标志是「退出码 0」，但画面正确性是�
   - 音频缺失 / 音画时长漂移（video 流与 audio 流时长差，双时钟对比的 MVP 形态）
   - 响度上限（`volumedetect`，对照 spec 阈值）
   - 总时长与预期偏差
+- **设计意图检查（spec 显式开启，超越技术参数）**：
+  - 安全区越界：spec 声明上下左右边距，边距内检出高亮内容 → `safe_area_violation`
+  - 字幕阅读时长：spec 声明字幕 cue，字符数 ÷ 显示时长低于最低阅读速度 → `subtitle_reading_speed`
+  - 低对比：帧内亮度动态范围（`signalstats` YMAX−YMIN）低于下限且持续 → `low_contrast`
 - **镜头映射**：spec 里按时间划分 shots，每条 finding 自动归到所属镜头
 - **结构化 finding 账本**：稳定 ID（type + shot + 时间码桶），可 diff、可入 CI
 - **抽帧落盘**：`--frames-dir` 导出均匀抽帧（给后续 VLM 抽查 / 人审用的钩子）
@@ -109,7 +113,7 @@ ID = sha1(type | shot | 时间码按 0.1s 取整) 前 8 位：同一问题跨版
 ## Roadmap
 
 - [ ] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
-- [ ] 安全区越界 / 字幕阅读时长等设计意图检查
+- [x] 安全区越界 / 字幕阅读时长等设计意图检查
 - [ ] finding 账本按项目持久化（`.renderqa/` 目录）
 - [ ] HyperFrames / Remotion 官方示例工程端到端 demo
 - [ ] finding schema RFC（目标：跨引擎通用验收口径）
