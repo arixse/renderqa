@@ -33,6 +33,9 @@ All fields are optional unless noted; omitting a field skips that check.
 | `loudness` | object | — | Loudness limits. |
 | `black` | object | — | Black-frame detection tuning. |
 | `freeze` | object | — | Frozen-frame detection tuning. |
+| `safe_area` | object | — | Declared margins that must stay clean (opt-in, default off). |
+| `subtitles` | object | — | Spec-declared subtitle cues + minimum reading speed (opt-in: runs only when `cues` is non-empty). |
+| `contrast` | object | — | Per-frame luma-range floor (opt-in, default off). |
 | `shots` | array | `[]` | Time ranges that name parts of the video; findings are tagged with the shot containing their start time. |
 
 ## `audio`
@@ -61,6 +64,47 @@ All fields are optional unless noted; omitting a field skips that check.
 | `enabled` | bool | `true` | Set `false` to skip freeze detection. |
 | `min_duration_s` | float | `1.0` | Frozen segments longer than this → `frozen_frames` (warning). Uses ffmpeg `freezedetect`. |
 
+## `safe_area`
+
+Opt-in heuristic: flags bright pixels (typical of text / UI elements) inside a
+declared margin. Intended for motion-graphics / UI-style renders where the
+margins are designed to be empty — a full-bleed video will trip it, so it is
+**disabled by default**.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | bool | `false` | Set `true` to run the check. |
+| `top` / `bottom` | float | `0.05` | Margin as a fraction of frame height. |
+| `left` / `right` | float | `0.10` | Margin as a fraction of frame width. |
+| `luma_threshold` | int | `200` | Pixels with luma above this count as "content". |
+| `max_bright_ratio` | float | `0.005` | Max allowed fraction of content pixels inside a margin strip. Exceeding it for ≥ `min_duration_s` → `safe_area_violation` (warning). |
+| `min_duration_s` | float | `0.3` | Minimum violation segment length. |
+
+## `subtitles`
+
+The check runs only when `cues` is non-empty (no `enabled` flag needed).
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `min_chars_per_second` | float | `4.0` | Minimum reading speed. |
+| `cues[]` | array | `[]` | Declared subtitle cues: `start_s`, `end_s` (`end_s > start_s` enforced), `text`. |
+
+Effective chars: CJK characters count 1; other visible characters count 1/2,
+rounded up. `effective_chars / (end_s - start_s) < min_chars_per_second` →
+`subtitle_reading_speed` (warning).
+
+## `contrast`
+
+Opt-in heuristic for "subject vs background" contrast: per-frame luma range
+(YMAX − YMIN from ffmpeg `signalstats`). Note: black segments will also
+produce this finding if the check is enabled.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | bool | `false` | Set `true` to run the check. |
+| `min_luma_range` | float | `32` | Frames whose luma range is below this count as low-contrast. |
+| `min_duration_s` | float | `0.5` | Low-contrast run longer than this → `low_contrast` (warning). |
+
 ## `shots[]`
 
 | Field | Type | Default | Meaning |
@@ -84,6 +128,12 @@ findings with `shot: null`. Overlapping shots are allowed; the first match wins.
 | `black_frames` | error | Black segment longer than `black.min_duration_s`. |
 | `frozen_frames` | warning | Frozen segment longer than `freeze.min_duration_s`. |
 | `loudness_exceeded` | warning | Mean volume above `loudness.max_mean_volume_db`. |
+| `safe_area_violation` | warning | Bright content inside a declared `safe_area` margin for ≥ `min_duration_s`. |
+| `safe_area_unknown` | warning | Safe-area check enabled but frame size could not be determined. |
+| `subtitle_reading_speed` | warning | Declared subtitle cue reads slower than `subtitles.min_chars_per_second`. |
+| `subtitle_invalid` | warning | Declared subtitle cue has non-positive duration (also caught at spec load time). |
+| `low_contrast` | warning | Per-frame luma range below `contrast.min_luma_range` for ≥ `contrast.min_duration_s`. |
+| `contrast_unknown` | warning | Contrast check enabled but no signalstats output was produced. |
 | `duration_unknown` / `loudness_unknown` | warning | A check could not run on this file. |
 | `vlm_unavailable` | warning | `--vlm` was requested but the VLM pass degraded (no key, endpoint error, unparseable answer). Never blocks the run. |
 | `vlm_element_occlusion` / `vlm_text_cropped` / `vlm_low_contrast` / `vlm_composition_violation` / `vlm_other` | info / warning / error | Optional `--vlm` spot checks: design-intent defects reported by the vision model over sampled frames. Same schema and ledger as pure-signal findings; `evidence` carries `frame`, `confidence`, `model`. |

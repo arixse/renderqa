@@ -6,6 +6,7 @@ import re
 import subprocess
 
 from .findings import Finding
+from .intent import run_intent_checks
 from .probe import media_facts
 from .spec import Spec
 
@@ -179,4 +180,5 @@ def run_all_checks(video: str, spec: Spec) -> tuple[list[Finding], dict]:
     findings += check_black(video, spec)
     findings += check_freeze(video, spec)
     findings += check_loudness(video, spec, facts)
+    findings += run_intent_checks(video, spec, facts)
     return findings, facts
