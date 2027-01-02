@@ -110,6 +110,18 @@ renderqa check output.mp4 --spec spec.json --vlm
 - 失败降级：Key 缺失 / 接口不通 / 返回异常 → 记一条 `vlm_unavailable` warning，
   不阻塞 check，退出码逻辑与纯信号路径一致
 
+### 5. 端到端 demo：两个引擎，同一份 spec
+
+Remotion 与 HyperFrames 官方示例工程各渲染一支成片，用同一份 spec
+（`examples/demo-spec.json`）验收，实测数字见 [`docs/DEMOS.md`](docs/DEMOS.md)：
+
+| 引擎 | 版本 | 成片实测 | renderqa 结果 |
+| --- | --- | --- | --- |
+| Remotion | 4.0.553（blank 模板） | 1280x720@30fps，2.0s，无音频 | 1 error（black_frames 1.97s）+ 1 info |
+| HyperFrames | 0.10.86（blank 模板） | 1920x1080@30fps，10.0s，无音频 | 1 error（black_frames 9.97s）+ 1 info |
+
+同一套 finding schema、同一个判定口径，两个引擎产物进同一种账本，且可跨引擎 `diff`。
+
 ## Findings JSON
 
 ```json
@@ -140,7 +152,7 @@ ID = sha1(type | shot | 时间码按 0.1s 取整) 前 8 位：同一问题跨版
 - [x] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
 - [x] 安全区越界 / 字幕阅读时长等设计意图检查
 - [ ] finding 账本按项目持久化（`.renderqa/` 目录）
-- [ ] HyperFrames / Remotion 官方示例工程端到端 demo
+- [x] HyperFrames / Remotion 官方示例工程端到端 demo
 - [ ] finding schema RFC（目标：跨引擎通用验收口径）
 
 ## License
