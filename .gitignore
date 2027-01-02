@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# renderqa per-project ledger / local smoke dirs
+.renderqa/
+.smoke/
