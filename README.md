@@ -79,6 +79,10 @@ renderqa check output.mp4 --spec spec.json --out findings.json --frames-dir fram
 renderqa check out.mp4 --spec spec.json --out findings.json || exit 1
 ```
 
+每次 check 会自动把结果追加到项目目录的 `.renderqa/ledger/`（带时间戳与 spec 版本
+元信息），后续 `renderqa diff` / `renderqa history` 直接可用，无需手动 `--out`。
+不想留痕时加 `--no-ledger`；用 `--ledger-dir` 可改账本位置。
+
 ### 3. 回归对比
 
 ```bash
@@ -86,6 +90,25 @@ renderqa diff findings.v1.json findings.v2.json
 ```
 
 新增的 error 级 finding 会让退出码为 1。
+
+不传路径时，`diff` 默认对比账本里最近两次 check：
+
+```bash
+renderqa check v1.mp4 --spec spec.json
+renderqa check v2.mp4 --spec spec.json
+renderqa diff                                    # 最近两版，新增 error 时退出码为 1
+renderqa diff --against 2                        # 最新版 vs 两轮之前
+renderqa diff --against 20270102T030619Z-check.json   # 指定历史条目（前缀匹配即可）
+```
+
+### 3.5 查询历史账本
+
+```bash
+renderqa history                                 # 列出全部账本条目（时间戳 / video / spec 版本 / e-w-i 计数）
+renderqa history --type black_frames             # 只看某类 finding
+renderqa history --shot shot-02                  # 只看某个镜头的 finding
+renderqa history --video out.mp4 --limit 10      # 只看某条视频、最近 10 次
+```
 
 ### 4. VLM 抽查（可选）
 
@@ -135,11 +158,31 @@ renderqa check output.mp4 --spec spec.json --vlm
 ID = sha1(type | shot | 时间码按 0.1s 取整) 前 8 位：同一问题跨版本位置微移时保持稳定，
 `diff` 不会因抖动误报。
 
+### Ledger 条目（`.renderqa/ledger/`）
+
+`check` 自动写入的账本条目在外层带 schema 与元信息，`report` 字段即上面的 findings JSON：
+
+```json
+{
+  "schema": "renderqa/ledger@1",
+  "meta": {
+    "timestamp": "2027-01-02T03:06:19Z",
+    "renderqa_version": "0.2.0",
+    "spec": "spec.json",
+    "spec_version": 1,
+    "video": "out.mp4"
+  },
+  "report": { "video": "out.mp4", "findings": [ ... ], "summary": { ... } }
+}
+```
+
+`.gitignore` 建议加入 `.renderqa/`（按团队习惯决定是否入库）。
+
 ## Roadmap
 
 - [x] VLM 抽查 worker（BYOK，OpenAI 兼容接口）：抽帧 → 结构化 finding（遮挡 / 文字裁切 / 对比度 / 构图）
 - [x] 安全区越界 / 字幕阅读时长等设计意图检查
-- [ ] finding 账本按项目持久化（`.renderqa/` 目录）
+- [x] finding 账本按项目持久化（`.renderqa/` 目录）
 - [ ] HyperFrames / Remotion 官方示例工程端到端 demo
 - [ ] finding schema RFC（目标：跨引擎通用验收口径）
 

@@ -16,8 +16,11 @@ class DiffResult:
 
 
 def load_findings(path: str) -> list[Finding]:
+    """Load findings from a --out report, a bare list, or a ledger entry."""
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
+    if isinstance(data, dict) and "report" in data:  # ledger entry
+        data = data["report"]
     items = data["findings"] if isinstance(data, dict) else data
     return [Finding(**{k: v for k, v in item.items() if k in Finding.__dataclass_fields__})
             for item in items]

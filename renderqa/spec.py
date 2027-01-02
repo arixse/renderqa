@@ -82,6 +82,7 @@ class Shot:
 @dataclass
 class Spec:
     path: str
+    version: int = 1
     fps: float | None = None
     expected_duration_s: float | None = None
     duration_tolerance_s: float = 0.2
@@ -152,6 +153,7 @@ def load_spec(path: str | Path) -> Spec:
 
     return Spec(
         path=str(p),
+        version=version,
         fps=raw.get("fps"),
         expected_duration_s=raw.get("expected_duration_s"),
         duration_tolerance_s=float(raw.get("duration_tolerance_s", 0.2)),
