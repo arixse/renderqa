@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "fps": 30,
+  "audio": {
+    "required": false
+  },
+  "black": {
+    "enabled": true,
+    "min_duration_s": 0.1
+  },
+  "freeze": {
+    "enabled": true,
+    "min_duration_s": 1.0
+  },
+  "shots": [
+    {
+      "id": "shot-01",
+      "start_s": 0.0,
+      "end_s": 5.0,
+      "note": "前半"
+    },
+    {
+      "id": "shot-02",
+      "start_s": 5.0,
+      "end_s": 15.0,
+      "note": "后半"
+    }
+  ]
+}
